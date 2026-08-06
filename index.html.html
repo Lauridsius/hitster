@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Klassik-Hitster</title>
+<style>
+:root{
+  --paper:#E4E8E1; --panel:#F4F6F2; --ink:#161A18; --ink-soft:#5A635C;
+  --rule:#A7B2A8; --forest:#1F4E3D; --forest-lift:#2C6B53;
+  --correct:#2E6B4F; --wrong:#8F2B26; --amber:#8A6A1F;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --tile-h:132px; --row-gap:26px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);
+  font-size:19px;line-height:1.45;-webkit-user-select:none;user-select:none;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);}
+.screen{display:none;min-height:100vh;padding:30px 26px 40px;max-width:1240px;margin:0 auto}
+.screen.is-active{display:flex;flex-direction:column}
+.eyebrow{font-size:14px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-soft);margin:0 0 6px}
+h1{font-family:var(--serif);font-size:52px;line-height:1.05;font-weight:600;margin:0 0 6px}
+h2{font-family:var(--serif);font-size:36px;line-height:1.1;font-weight:600;margin:0 0 4px}
+.lede{color:var(--ink-soft);margin:0 0 28px;max-width:54ch}
+.spacer{flex:1}
+
+.btn{font-family:var(--sans);font-size:22px;font-weight:600;color:#fff;background:var(--forest);
+  border:none;border-radius:14px;padding:19px 32px;min-height:66px;cursor:pointer;
+  transition:background .12s ease,transform .12s ease}
+.btn:hover{background:var(--forest-lift)}
+.btn:active{transform:translateY(1px)}
+.btn[data-variant="quiet"]{background:transparent;color:var(--forest);border:2px solid var(--rule)}
+.btn[data-variant="quiet"]:hover{background:rgba(31,78,61,.07)}
+.btn[data-variant="amber"]{background:var(--amber)}
+.btn:focus-visible,.chip:focus-visible,.slot:focus-visible,input:focus-visible{outline:3px solid var(--forest);outline-offset:3px}
+.row{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+
+.field-row{display:flex;flex-wrap:wrap;gap:22px;margin-bottom:28px}
+.field{flex:1 1 220px;min-width:0}
+.field > label{display:block;font-size:15px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:10px}
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.chip{font-family:var(--sans);font-size:20px;font-weight:600;color:var(--ink);background:var(--panel);
+  border:2px solid var(--rule);border-radius:12px;padding:13px 20px;min-height:58px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--forest);border-color:var(--forest);color:#fff}
+.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px;margin-bottom:32px}
+.names input{width:100%;font-family:var(--serif);font-size:26px;color:var(--ink);background:var(--panel);
+  border:2px solid var(--rule);border-radius:12px;padding:16px 18px;min-height:64px}
+
+#handoff{align-items:center;justify-content:center;text-align:center}
+#handoff h2{font-size:28px;color:var(--ink-soft);font-weight:500}
+.handoff-name{font-family:var(--serif);font-size:76px;line-height:1.05;margin:8px 0 38px}
+
+.topbar{display:flex;align-items:baseline;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-bottom:22px}
+.turn-name{font-family:var(--serif);font-size:38px;font-weight:600}
+.score-strip{display:flex;gap:18px;flex-wrap:wrap;font-size:16px;color:var(--ink-soft)}
+.score-strip b{font-weight:600;color:var(--ink)}
+.score-strip span[data-active="true"]{color:var(--forest);font-weight:600}
+.marks{letter-spacing:2px;color:var(--amber)}
+.listen{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:26px}
+.hint{color:var(--ink-soft);font-size:17px;max-width:46ch;margin:0}
+
+/* --- Zeitleiste: Karten auf Notenlinien, leere Plätze zum Einsortieren --- */
+.stave{margin-bottom:26px}
+.track{display:flex;flex-wrap:wrap;align-content:flex-start;row-gap:var(--row-gap);
+  background:repeating-linear-gradient(to bottom,
+    transparent 0 54px, var(--rule) 54px 55px,
+    transparent 55px 65px, var(--rule) 65px 66px,
+    transparent 66px 76px, var(--rule) 76px 77px,
+    transparent 77px 87px, var(--rule) 87px 88px,
+    transparent 88px 98px, var(--rule) 98px 99px,
+    transparent 99px 158px)}
+.tile{flex:0 0 auto;width:106px;height:var(--tile-h);background:var(--panel);
+  border:2px solid var(--ink);border-radius:10px;padding:12px 8px;text-align:center;
+  display:flex;flex-direction:column;justify-content:center;gap:4px}
+.tile .year{font-family:var(--serif);font-size:30px;font-weight:600}
+.tile .who{font-size:12px;line-height:1.25;color:var(--ink-soft);overflow:hidden}
+.tile[data-fresh="true"]{border-color:var(--correct);box-shadow:0 0 0 3px rgba(46,107,79,.2)}
+.slot{flex:0 0 auto;width:88px;height:var(--tile-h);background:transparent;cursor:pointer;
+  border:3px dashed var(--rule);border-radius:10px;color:var(--ink-soft);
+  font-family:var(--sans);font-size:15px;font-weight:600;
+  display:flex;align-items:center;justify-content:center;padding:0;
+  transition:border-color .12s,background .12s,color .12s}
+.slot .plus{font-size:34px;font-weight:400;line-height:1}
+.slot:hover{border-color:var(--forest);color:var(--forest)}
+.slot[aria-pressed="true"]{background:var(--forest);border-style:solid;border-color:var(--forest);color:#fff}
+.slot[data-taken="true"]{background:rgba(138,106,31,.16);border-style:solid;border-color:var(--amber);
+  color:var(--amber);cursor:default;font-size:13px;padding:6px;text-align:center;line-height:1.2}
+.slot[disabled]{cursor:default}
+.confirm{display:flex;align-items:center;gap:16px;flex-wrap:wrap;min-height:66px}
+.confirm p{margin:0;font-family:var(--serif);font-size:24px}
+
+#reveal .verdict{font-family:var(--serif);font-size:42px;margin:0 0 8px}
+#reveal .verdict[data-ok="true"]{color:var(--correct)}
+#reveal .verdict[data-ok="false"]{color:var(--wrong)}
+.subverdict{font-size:20px;color:var(--ink-soft);margin:0 0 22px;max-width:56ch}
+.card-reveal{background:var(--panel);border:2px solid var(--ink);border-radius:16px;
+  padding:30px 32px;max-width:680px;margin-bottom:28px}
+.card-reveal .year{font-family:var(--serif);font-size:80px;line-height:1;font-weight:600;margin-bottom:12px}
+.card-reveal .work{font-family:var(--serif);font-size:28px;line-height:1.25;margin-bottom:6px}
+.card-reveal .meta{color:var(--ink-soft);font-size:17px}
+.footnote{color:var(--ink-soft);font-size:15px;margin-top:24px;max-width:62ch}
+.win{font-family:var(--serif);font-size:62px;line-height:1.05;margin:0 0 10px}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (max-width:700px){
+  .screen{padding:20px 16px 32px}
+  h1{font-size:36px}.handoff-name{font-size:50px}.turn-name{font-size:28px}
+  .card-reveal .year{font-size:58px}
+  .tile{width:88px}.slot{width:74px}
+}
+</style>
+</head>
+<body>
+
+<section class="screen is-active" id="setup">
+  <p class="eyebrow">Prototyp · ohne Musik</p>
+  <h1>Klassik&#8209;Hitster</h1>
+  <p class="lede">Ein Stück anhören, raten, wann es komponiert wurde, und an der richtigen Stelle in die eigene Zeitleiste einsortieren. Wer zuerst genug Karten liegen hat, gewinnt.</p>
+  <div class="field-row">
+    <div class="field"><label id="l1">Wie viele spielen mit?</label><div class="chips" id="count-chips" role="group" aria-labelledby="l1"></div></div>
+    <div class="field"><label id="l2">Karten zum Sieg</label><div class="chips" id="target-chips" role="group" aria-labelledby="l2"></div></div>
+    <div class="field"><label id="l3">Kulanz beim Jahr</label><div class="chips" id="tol-chips" role="group" aria-labelledby="l3"></div></div>
+    <div class="field"><label id="l4">Kontern</label><div class="chips" id="steal-chips" role="group" aria-labelledby="l4"></div></div>
+  </div>
+  <div class="names" id="name-fields"></div>
+  <div><button class="btn" id="start">Spiel starten</button></div>
+  <p class="footnote">Kulanz hilft bei Epochen, in denen viele Werke dicht beieinander liegen – im Barock trennen zwei Stücke schon mal nur drei Jahre. Beim Kontern startet jeder mit zwei Marken.</p>
+</section>
+
+<section class="screen" id="handoff">
+  <h2>Das iPad geht an</h2>
+  <p class="handoff-name" id="handoff-name">—</p>
+  <button class="btn" id="handoff-go">Bereit</button>
+</section>
+
+<section class="screen" id="play">
+  <div class="topbar">
+    <div><p class="eyebrow">Am Zug</p><div class="turn-name" id="turn-name">—</div></div>
+    <div class="score-strip" id="score-strip"></div>
+  </div>
+  <div class="listen">
+    <button class="btn" id="listen">Stück anhören</button>
+    <p class="hint">Platzhalter&#8209;Ton – im fertigen Spiel läuft hier die Aufnahme. So oft anhören, wie du magst.</p>
+  </div>
+  <div class="stave"><div class="track" id="track"></div></div>
+  <div class="confirm" id="confirm"></div>
+</section>
+
+<section class="screen" id="chal-ask">
+  <p class="eyebrow">Gelegt</p>
+  <h2 id="chal-ask-head">—</h2>
+  <p class="lede">Wer das für falsch hält, kann eine Marke setzen und selbst einen Platz wählen. Trifft der Konter und die Wahl war daneben, wandert die Karte zum Konternden. Nur einer darf kontern.</p>
+  <div class="row" id="chal-buttons"></div>
+</section>
+
+<section class="screen" id="chal-place">
+  <div class="topbar">
+    <div><p class="eyebrow">Konter</p><div class="turn-name" id="chal-name">—</div></div>
+    <div class="score-strip" id="chal-score"></div>
+  </div>
+  <p class="hint" style="margin-bottom:22px">Der gelbe Platz ist die Wahl des Mitspielers. Wähle einen anderen.</p>
+  <div class="listen"><button class="btn" data-variant="quiet" id="chal-listen">Nochmal anhören</button></div>
+  <div class="stave"><div class="track" id="chal-track"></div></div>
+  <div class="confirm" id="chal-confirm"></div>
+</section>
+
+<section class="screen" id="reveal">
+  <p class="verdict" id="verdict">—</p>
+  <p class="subverdict" id="subverdict"></p>
+  <div class="card-reveal">
+    <div class="year" id="r-year">—</div>
+    <div class="work" id="r-work">—</div>
+    <div class="meta" id="r-meta">—</div>
+  </div>
+  <div class="row">
+    <button class="btn" id="reveal-go">Weiter</button>
+    <button class="btn" data-variant="quiet" id="bonus">Komponist war genannt · +1 Marke</button>
+  </div>
+</section>
+
+<section class="screen" id="win">
+  <div class="spacer"></div>
+  <p class="eyebrow">Spielende</p>
+  <p class="win" id="win-name">—</p>
+  <p class="lede" id="win-line">—</p>
+  <div><button class="btn" id="again">Neues Spiel</button></div>
+  <div class="spacer"></div>
+</section>
+
+<script>
+"use strict";
+const DECK=[
+["Hildegard von Bingen","O virtus Sapientiae",1150,"Mittelalter"],
+["Pérotin","Viderunt omnes",1198,"Mittelalter"],
+["Guillaume de Machaut","Messe de Nostre Dame",1365,"Mittelalter"],
+["Josquin des Prez","Missa Pange lingua",1515,"Renaissance"],
+["Giovanni Pierluigi da Palestrina","Missa Papae Marcelli",1562,"Renaissance"],
+["Claudio Monteverdi","L'Orfeo",1607,"Barock"],
+["Henry Purcell","Dido and Aeneas",1689,"Barock"],
+["Johann Pachelbel","Kanon in D",1690,"Barock"],
+["Johann Sebastian Bach","Brandenburgisches Konzert Nr. 3",1721,"Barock"],
+["Antonio Vivaldi","Die vier Jahreszeiten",1723,"Barock"],
+["Johann Sebastian Bach","Matthäus-Passion",1727,"Barock"],
+["Georg Friedrich Händel","Messiah",1741,"Barock"],
+["Wolfgang Amadeus Mozart","Eine kleine Nachtmusik",1787,"Klassik"],
+["Wolfgang Amadeus Mozart","Symphonie Nr. 40",1788,"Klassik"],
+["Wolfgang Amadeus Mozart","Requiem",1791,"Klassik"],
+["Joseph Haydn","Symphonie Nr. 94 „Mit dem Paukenschlag“",1791,"Klassik"],
+["Ludwig van Beethoven","Mondscheinsonate",1801,"Klassik"],
+["Ludwig van Beethoven","Symphonie Nr. 5",1808,"Klassik"],
+["Franz Schubert","Erlkönig",1815,"Romantik"],
+["Ludwig van Beethoven","Symphonie Nr. 9",1824,"Klassik"],
+["Frédéric Chopin","Nocturne op. 9 Nr. 2",1832,"Romantik"],
+["Felix Mendelssohn Bartholdy","Hochzeitsmarsch",1842,"Romantik"],
+["Richard Wagner","Tristan und Isolde – Vorspiel",1859,"Romantik"],
+["Johannes Brahms","Ungarischer Tanz Nr. 5",1869,"Romantik"],
+["Modest Mussorgski","Bilder einer Ausstellung",1874,"Romantik"],
+["Georges Bizet","Carmen",1875,"Romantik"],
+["Pjotr Tschaikowski","Schwanensee",1876,"Romantik"],
+["Erik Satie","Gymnopédie Nr. 1",1888,"Romantik"],
+["Antonín Dvořák","Symphonie Nr. 9 „Aus der Neuen Welt“",1893,"Romantik"],
+["Claude Debussy","Prélude à l'après-midi d'un faune",1894,"Moderne"],
+["Edward Elgar","Pomp and Circumstance Nr. 1",1901,"Moderne"],
+["Igor Strawinsky","Le sacre du printemps",1913,"Moderne"],
+["George Gershwin","Rhapsody in Blue",1924,"Moderne"],
+["Maurice Ravel","Boléro",1928,"Moderne"],
+["Sergei Prokofjew","Peter und der Wolf",1936,"Moderne"],
+["Carl Orff","Carmina Burana",1936,"Moderne"],
+["Dmitri Schostakowitsch","Symphonie Nr. 5",1937,"Moderne"],
+["Benjamin Britten","War Requiem",1962,"Moderne"],
+["Steve Reich","Music for 18 Musicians",1976,"Moderne"],
+["Arvo Pärt","Spiegel im Spiegel",1978,"Moderne"]
+].map((r,i)=>({id:i,komponist:r[0],werk:r[1],jahr:r[2],epoche:r[3]}));
+
+const S={count:3,target:8,tol:0,steal:true,players:[],deck:[],turn:0,card:null,
+         pick:null,chal:null,chalPick:null,lastWinner:null};
+const $=id=>document.getElementById(id);
+const show=id=>document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("is-active",s.id===id));
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a};
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const last=n=>n.split(" ").pop();
+const sorted=p=>[...p.line].sort((a,b)=>a.jahr-b.jahr);
+
+/* ---- Setup ---- */
+function chipGroup(host,vals,cur,pick,fmt){
+  host.innerHTML="";
+  vals.forEach(v=>{const b=document.createElement("button");
+    b.className="chip";b.type="button";b.textContent=fmt?fmt(v):v;
+    b.setAttribute("aria-pressed",String(v===cur));b.onclick=()=>pick(v);host.appendChild(b);});
+}
+function drawSetup(){
+  chipGroup($("count-chips"),[2,3,4,5,6],S.count,v=>{S.count=v;drawSetup()});
+  chipGroup($("target-chips"),[6,8,10],S.target,v=>{S.target=v;drawSetup()});
+  chipGroup($("tol-chips"),[0,10,25],S.tol,v=>{S.tol=v;drawSetup()},v=>v===0?"exakt":"± "+v+" Jahre");
+  chipGroup($("steal-chips"),[true,false],S.steal,v=>{S.steal=v;drawSetup()},v=>v?"an":"aus");
+  const keep=[...$("name-fields").querySelectorAll("input")].map(i=>i.value);
+  $("name-fields").innerHTML="";
+  for(let i=0;i<S.count;i++){
+    const inp=document.createElement("input");
+    inp.type="text";inp.placeholder="Spieler "+(i+1);inp.value=keep[i]||"";
+    inp.setAttribute("aria-label","Name Spieler "+(i+1));
+    $("name-fields").appendChild(inp);
+  }
+}
+$("start").onclick=()=>{
+  const names=[...$("name-fields").querySelectorAll("input")].map((i,n)=>i.value.trim()||"Spieler "+(n+1));
+  S.deck=shuffle(DECK.slice());
+  S.players=names.map(n=>({name:n,line:[S.deck.pop()],marks:S.steal?2:0}));
+  S.turn=0;nextTurn();
+};
+
+/* ---- Zug ---- */
+function nextTurn(){
+  S.card=S.deck.pop();
+  if(!S.card){finish(true);return;}
+  S.pick=null;S.chal=null;S.chalPick=null;S.lastWinner=null;
+  $("handoff-name").textContent=S.players[S.turn].name;
+  show("handoff");
+}
+$("handoff-go").onclick=()=>{drawPlay();show("play")};
+
+function scoreHTML(activeIdx){
+  return S.players.map((p,i)=>
+    `<span data-active="${i===activeIdx}">${esc(p.name)} <b>${p.line.length}</b>/${S.target}`+
+    (S.steal?` <span class="marks">${"●".repeat(p.marks)}</span>`:"")+`</span>`).join("");
+}
+function renderTrack(host,line,opt){
+  host.innerHTML="";
+  for(let g=0;g<=line.length;g++){
+    host.appendChild(makeSlot(g,opt));
+    if(g<line.length){
+      const c=line[g],d=document.createElement("div");
+      d.className="tile";
+      d.innerHTML=`<div class="year">${c.jahr}</div><div class="who">${esc(last(c.komponist))}</div>`;
+      host.appendChild(d);
+    }
+  }
+}
+function makeSlot(i,opt){
+  const b=document.createElement("button");
+  b.className="slot";b.type="button";
+  if(opt.taken===i){
+    b.dataset.taken="true";b.disabled=true;
+    b.textContent=opt.takenLabel;
+    b.setAttribute("aria-label","Platz "+(i+1)+", bereits gewählt von "+opt.takenLabel);
+  }else{
+    b.setAttribute("aria-pressed",String(opt.selected===i));
+    b.setAttribute("aria-label","Karte auf Platz "+(i+1)+" legen");
+    b.innerHTML=opt.selected===i?"hier":'<span class="plus">+</span>';
+    b.onclick=()=>opt.onPick(opt.selected===i?null:i);
+  }
+  return b;
+}
+function drawPlay(){
+  const me=S.players[S.turn];
+  $("turn-name").textContent=me.name;
+  $("score-strip").innerHTML=scoreHTML(S.turn);
+  renderTrack($("track"),sorted(me),{selected:S.pick,onPick:v=>{S.pick=v;drawPlay()}});
+  const c=$("confirm");
+  if(S.pick===null){c.innerHTML='<p class="hint">Tippe auf einen leeren Platz, um zu wählen, wo das Stück hingehört.</p>';return;}
+  c.innerHTML='<p>Hier einsortieren?</p>';
+  const yes=document.createElement("button");
+  yes.className="btn";yes.textContent="Ja, hier";yes.onclick=afterPlace;
+  const no=document.createElement("button");
+  no.className="btn";no.dataset.variant="quiet";no.textContent="Doch nicht";
+  no.onclick=()=>{S.pick=null;drawPlay()};
+  c.append(yes,no);
+}
+
+/* ---- Kontern ---- */
+function afterPlace(){
+  const eligible=S.players.map((p,i)=>({p,i})).filter(x=>x.i!==S.turn&&x.p.marks>0);
+  if(!S.steal||eligible.length===0){resolve();return;}
+  $("chal-ask-head").textContent=S.players[S.turn].name+" hat einen Platz gewählt.";
+  const box=$("chal-buttons");box.innerHTML="";
+  eligible.forEach(x=>{
+    const b=document.createElement("button");
+    b.className="btn";b.dataset.variant="amber";
+    b.textContent=x.p.name+" kontert";
+    b.onclick=()=>{S.chal=x.i;S.chalPick=null;drawChal();show("chal-place")};
+    box.appendChild(b);
+  });
+  const none=document.createElement("button");
+  none.className="btn";none.dataset.variant="quiet";none.textContent="Niemand kontert";
+  none.onclick=resolve;box.appendChild(none);
+  show("chal-ask");
+}
+function drawChal(){
+  const me=S.players[S.turn];
+  $("chal-name").textContent=S.players[S.chal].name;
+  $("chal-score").innerHTML=scoreHTML(S.chal);
+  renderTrack($("chal-track"),sorted(me),{
+    selected:S.chalPick,taken:S.pick,takenLabel:me.name,
+    onPick:v=>{S.chalPick=v;drawChal()}});
+  const c=$("chal-confirm");
+  if(S.chalPick===null){c.innerHTML='<p class="hint">Wähle den Platz, an dem die Karte deiner Meinung nach hingehört.</p>';return;}
+  c.innerHTML='<p>Konter setzen?</p>';
+  const yes=document.createElement("button");
+  yes.className="btn";yes.dataset.variant="amber";yes.textContent="Marke setzen";yes.onclick=resolve;
+  const no=document.createElement("button");
+  no.className="btn";no.dataset.variant="quiet";no.textContent="Zurück";
+  no.onclick=()=>{S.chalPick=null;drawChal()};
+  c.append(yes,no);
+}
+$("chal-listen").onclick=()=>playMotif(S.card?S.card.id+3:7);
+
+/* ---- Auflösung ---- */
+function fits(line,gap,year){
+  const l=line[gap-1],r=line[gap],t=S.tol;
+  return (!l||year>=l.jahr-t)&&(!r||year<=r.jahr+t);
+}
+function insert(player,card){player.line.push(card)}
+function resolve(){
+  const me=S.players[S.turn],line=sorted(me),y=S.card.jahr;
+  const ok=fits(line,S.pick,y);
+  let sub="";
+  if(S.chal!==null&&S.chalPick!==null){
+    const ch=S.players[S.chal];ch.marks--;
+    const chOk=fits(line,S.chalPick,y);
+    if(ok){sub=ch.name+" hat gekontert und verliert die Marke.";insert(me,S.card);S.lastWinner=S.turn;}
+    else if(chOk){sub=ch.name+" hat richtig gekontert und nimmt die Karte.";insert(ch,S.card);S.lastWinner=S.chal;}
+    else{sub="Auch der Konter lag daneben. Die Karte kommt aus dem Spiel.";}
+  }else{
+    if(ok){insert(me,S.card);S.lastWinner=S.turn;}
+    else sub="Die Karte kommt aus dem Spiel.";
+  }
+  $("verdict").textContent=ok?"Richtig einsortiert.":"Leider daneben.";
+  $("verdict").setAttribute("data-ok",String(ok));
+  $("subverdict").textContent=sub;
+  $("r-year").textContent=S.card.jahr;
+  $("r-work").textContent=S.card.werk;
+  $("r-meta").textContent=S.card.komponist+" · "+S.card.epoche;
+  $("bonus").style.display=S.steal?"":"none";
+  $("bonus").disabled=false;
+  $("bonus").textContent="Komponist war genannt · +1 Marke für "+me.name;
+  show("reveal");
+}
+$("bonus").onclick=()=>{S.players[S.turn].marks++;$("bonus").disabled=true;$("bonus").textContent="Marke vergeben"};
+$("reveal-go").onclick=()=>{
+  const done=S.players.find(p=>p.line.length>=S.target);
+  if(done){finish(false);return;}
+  S.turn=(S.turn+1)%S.players.length;
+  nextTurn();
+};
+function finish(deckEmpty){
+  const best=[...S.players].sort((a,b)=>b.line.length-a.line.length);
+  const tied=best.filter(p=>p.line.length===best[0].line.length);
+  $("win-name").textContent=tied.length>1?"Unentschieden":best[0].name+" gewinnt";
+  $("win-line").textContent=(deckEmpty?"Der Stapel ist leer. ":"")+best.map(p=>p.name+" "+p.line.length).join(" · ");
+  show("win");
+}
+$("again").onclick=()=>show("setup");
+
+/* ---- Platzhalter-Ton ---- */
+let actx=null;
+function playMotif(seed){
+  try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+      if(actx.state==="suspended")actx.resume();}catch(e){return}
+  const scale=[0,2,4,5,7,9,11,12];let s=seed*2654435761%2147483647;
+  const rnd=()=>(s=s*16807%2147483647)/2147483647;
+  const t0=actx.currentTime+0.05;
+  for(let i=0;i<7;i++){
+    const semis=scale[Math.floor(rnd()*scale.length)]+(rnd()<0.3?12:0);
+    const at=t0+i*0.34,dur=0.42;
+    const osc=actx.createOscillator(),g=actx.createGain();
+    osc.type="triangle";osc.frequency.value=220*Math.pow(2,semis/12);
+    g.gain.setValueAtTime(0.0001,at);
+    g.gain.exponentialRampToValueAtTime(0.16,at+0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001,at+dur);
+    osc.connect(g);g.connect(actx.destination);
+    osc.start(at);osc.stop(at+dur+0.02);
+  }
+}
+$("listen").onclick=()=>playMotif(S.card?S.card.id+3:7);
+
+drawSetup();
+</script>
+</body>
+</html>
